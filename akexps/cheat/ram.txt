@@ -1,0 +1,124 @@
+const express = require('express');
+const mongoose = require('mongoose');
+const bodyParser = require('body-parser');
+const path = require('path');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+const MONGODB_URI = 'mongodb://localhost:27017/studentdb'; // Replace with your MongoDB URI
+
+// Connect to MongoDB
+mongoose.connect(MONGODB_URI, { useNewUrlParser: true, useUnifiedTopology: true })
+    .then(() => console.log('MongoDB Connected'))
+    .catch(err => console.error(err));
+
+// Student Model
+const studentSchema = new mongoose.Schema({
+    name: {
+        type: String,
+        required: true
+    },
+    age: {
+        type: Number,
+        required: true
+    },
+    grade: {
+        type: String,
+        required: true
+    }
+});
+const Student = mongoose.model('Student', studentSchema);
+
+// EJS Setup
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views')); // Assuming 'views' directory exists with index.ejs, add.ejs, edit.ejs
+
+// Middleware
+app.use(bodyParser.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, 'public'))); // For static assets like CSS/JS (optional)
+
+// Routes
+
+// GET all students with pagination
+app.get('/', async (req, res) => {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 5; // Students per page
+    const skip = (page - 1) * limit;
+
+    try {
+        const totalStudents = await Student.countDocuments();
+        const students = await Student.find().skip(skip).limit(limit);
+        const totalPages = Math.ceil(totalStudents / limit);
+
+        res.render('index', {
+            students,
+            currentPage: page,
+            totalPages,
+            limit,
+            totalStudents
+        });
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('Server Error');
+    }
+});
+
+// GET add student form
+app.get('/add', (req, res) => {
+    res.render('add');
+});
+
+// POST add new student
+app.post('/add', async (req, res) => {
+    try {
+        const { name, age, grade } = req.body;
+        const newStudent = new Student({ name, age, grade });
+        await newStudent.save();
+        res.redirect('/');
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('Error adding student');
+    }
+});
+
+// GET edit student form
+app.get('/edit/:id', async (req, res) => {
+    try {
+        const student = await Student.findById(req.params.id);
+        if (!student) {
+            return res.status(404).send('Student not found');
+        }
+        res.render('edit', { student });
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('Error fetching student for edit');
+    }
+});
+
+// POST update student
+app.post('/edit/:id', async (req, res) => {
+    try {
+        const { name, age, grade } = req.body;
+        await Student.findByIdAndUpdate(req.params.id, { name, age, grade });
+        res.redirect('/');
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('Error updating student');
+    }
+});
+
+// POST delete student
+app.post('/delete/:id', async (req, res) => {
+    try {
+        await Student.findByIdAndDelete(req.params.id);
+        res.redirect('/');
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('Error deleting student');
+    }
+});
+
+// Start the server
+app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+});

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Management Dashboard</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    form { margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background-color: #f2f2f2; }
+    button { margin: 2px; padding: 5px 10px; }
+    .pagination { margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <h1>Student Management Dashboard</h1>
+
+  <!-- Add Student Form -->
+  <h2>Add New Student</h2>
+  <form action="/students" method="POST">
+    <label for="name">Name:</label>
+    <input type="text" id="name" name="name" required>
+    <label for="section">Section:</label>
+    <input type="text" id="section" name="section" required>
+    <label for="marks">Marks:</label>
+    <input type="number" id="marks" name="marks" required>
+    <button type="submit">Add Student</button>
+  </form>
+
+  <!-- Filter Form -->
+  <h2>Filter Students by Marks</h2>
+  <form action="/students" method="GET">
+    <label for="filterMarks">Minimum Marks:</label>
+    <input type="number" id="filterMarks" name="marks" value="<%= filterMarks %>">
+    <button type="submit">Filter</button>
+    <a href="/students"><button type="button">Clear Filter</button></a>
+  </form>
+
+  <!-- Students Table -->
+  <h2>Students</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Section</th>
+        <th>Marks</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% students.forEach(student => { %>
+        <tr>
+          <td><%= student.name %></td>
+          <td><%= student.section %></td>
+          <td><%= student.marks %></td>
+          <td>
+            <button onclick="updStudent('<%= student._id %>', '<%= student.name %>', '<%= student.section %>', '<%= student.marks %>')">Update</button>
+            <button onclick="delStudent('<%= student._id %>')">Delete</button>
+          </td>
+        </tr>
+      <% }); %>
+    </tbody>
+  </table>
+
+  <!-- Pagination -->
+  <div class="pagination">
+    <% if (hasPrev) { %>
+      <a href="/students?page=<%= currentPage - 1 %>&marks=<%= filterMarks %>"><button>Previous</button></a>
+    <% } %>
+    Page <%= currentPage %> of <%= totalPages %>
+    <% if (hasNext) { %>
+      <a href="/students?page=<%= currentPage + 1 %>&marks=<%= filterMarks %>"><button>Next</button></a>
+    <% } %>
+  </div>
+
+  <script>
+    async function delStudent(id) {
+      if (confirm('Are you sure you want to delete this student?')) {
+        try {
+          const response = await fetch(`/students/${id}`, {
+            method: 'DELETE',
+          });
+          if (response.ok) {
+            location.reload();
+          } else {
+            alert('Error deleting student');
+          }
+        } catch (error) {
+          console.error('Error:', error);
+          alert('Error deleting student');
+        }
+      }
+    }
+
+    async function updStudent(id, name, section, marks) {
+      const newName = prompt('Enter new name:', name);
+      const newSection = prompt('Enter new section:', section);
+      const newMarks = prompt('Enter new marks:', marks);
+
+      if (newName && newSection && newMarks) {
+        try {
+          const response = await fetch(`/students/${id}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              name: newName,
+              section: newSection,
+              marks: parseInt(newMarks),
+            }),
+          });
+          if (response.ok) {
+            location.reload();
+          } else {
+            alert('Error updating student');
+          }
+        } catch (error) {
+          console.error('Error:', error);
+          alert('Error updating student');
+        }
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <h1>ThIS is my ejs tut</h1>
+    Name: <%=name %>
+    Age: <%=age%>
+
+    <h1>Partials</h1>
+    <%- include("../partials/header.ejs") %>
+    <%# this comment does go on browser on inspecting, as it goes in html %>
+    <% console.log("bakkk") %>
+    <h1>if statement</h1>
+    <% if(name=="anurag"){%>
+        <p>the name is john cena</p>
+        <%}%>
+        <%if(age>=18){%>
+            <p>u are eligibe mate</p>
+            <%}%>
+</body>
+</html>

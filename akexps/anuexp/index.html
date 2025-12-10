@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>Shorts-style Player — Demo</title>
+<style>
+  :root{--bg:#0b0b0b;--accent:#ff3860;--white:#fff}
+  html,body{height:100%;margin:0;background:var(--bg);font-family:Inter,system-ui,Segoe UI,Roboto}
+  .player-wrap{
+    width:360px; height:640px; /* typical vertical short size for demo */
+    max-width:100vh; max-height:100vh;
+    margin:24px auto; position:relative; overflow:hidden; border-radius:16px;
+    box-shadow:0 20px 40px rgba(0,0,0,0.7); background:#000;
+  }
+  video{
+    position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+    transform-origin:center center;
+    transition: transform 0.6s cubic-bezier(.2,.9,.2,1);
+  }
+
+  /* caption */
+  .caption{
+    position:absolute; left:12px; right:12px; bottom:78px; pointer-events:none;
+    font-size:20px; color:var(--white); text-shadow:0 6px 18px rgba(0,0,0,0.7);
+    line-height:1.1; font-weight:600;
+    display:flex; gap:8px; flex-wrap:wrap;
+  }
+  .caption .word{opacity:0; transform:translateY(8px); display:inline-block;}
+  .caption .word.show{opacity:1; transform:translateY(0); transition:all .35s cubic-bezier(.2,.9,.2,1);}
+
+  /* speed & controls */
+  .controls{
+    position:absolute; right:12px; bottom:12px; display:flex; flex-direction:column; gap:8px;
+  }
+  .btn{background:rgba(0,0,0,0.45); border:1px solid rgba(255,255,255,0.06); color:var(--white);
+       padding:8px 10px; border-radius:10px; font-size:13px; cursor:pointer; backdrop-filter:blur(6px);}
+  .progress{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,0.04)}
+  .seek{height:100%; width:0%; background:linear-gradient(90deg,var(--accent),#ffb3c2);}
+
+  /* small HUD */
+  .hud{position:absolute;left:12px;top:12px;color:#fff; font-weight:600; font-size:13px; text-shadow:0 3px 8px rgba(0,0,0,0.6)}
+  canvas.particles{position:absolute; inset:0; pointer-events:none}
+</style>
+</head>
+<body>
+
+<div class="player-wrap" id="player">
+  <div class="hud" id="hud">0:00</div>
+  <video id="video" playsinline muted loop preload="auto">
+    <source src="clip.mp4" type="video/mp4">
+    <!-- Replace clip.mp4 with your file or a short mp4 URL -->
+  </video>
+
+  <canvas id="particles" class="particles"></canvas>
+
+  <div class="caption" id="caption"></div>
+
+  <div class="controls" id="controls">
+    <button class="btn" id="playBtn">Play/Pause</button>
+    <button class="btn" data-speed="0.5">0.5x</button>
+    <button class="btn" data-speed="1">1x</button>
+    <button class="btn" data-speed="1.5">1.5x</button>
+    <button class="btn" id="zoomBtn">Zoom</button>
+  </div>
+
+  <div class="progress"><div class="seek" id="seek"></div></div>
+</div>
+
+<script>
+/* --- Basic player controls + caption word-by-word animation + zoom effect + lightweight particles --- */
+const video = document.getElementById('video');
+const playBtn = document.getElementById('playBtn');
+const controls = document.getElementById('controls');
+const captionEl = document.getElementById('caption');
+const hud = document.getElementById('hud');
+const seek = document.getElementById('seek');
+const zoomBtn = document.getElementById('zoomBtn');
+
+let isZoomed = false;
+
+/* Example caption text — replace with the short's actual caption or call a captions array with timestamps */
+const captionText = "This is a demo of a Shorts-style clip — captions animate word by word.";
+const captionWords = captionText.split(/\s+/);
+
+/* create span per word */
+captionWords.forEach((w,i)=>{
+  const span = document.createElement('span');
+  span.className = 'word';
+  span.textContent = w + (i<captionWords.length-1?' ':'');
+  captionEl.appendChild(span);
+});
+
+/* show words one by one synchronized to time */
+function animateCaption() {
+  const words = captionEl.querySelectorAll('.word');
+  const dur = Math.max(2, video.duration || 4); // fallback duration
+  const interval = dur / Math.max(1, words.length);
+  words.forEach((w, i) => {
+    w.classList.remove('show');
+    setTimeout(()=> w.classList.add('show'), Math.round(i * interval * 1000));
+  });
+}
+
+/* play/pause */
+playBtn.addEventListener('click', ()=> {
+  if(video.paused) video.play(); else video.pause();
+});
+
+/* speed buttons */
+controls.querySelectorAll('button[data-speed]').forEach(btn=>{
+  btn.addEventListener('click', ()=> {
+    video.playbackRate = parseFloat(btn.dataset.speed);
+    // quick flash to show speed change
+    btn.style.transform = 'scale(0.95)';
+    setTimeout(()=> btn.style.transform = '', 140);
+  });
+});
+
+/* zoom toggle */
+zoomBtn.addEventListener('click', ()=> {
+  isZoomed = !isZoomed;
+  if(isZoomed) {
+    video.style.transform = 'scale(1.14) translateY(-4px)';
+  } else {
+    video.style.transform = 'scale(1)';
+  }
+});
+
+/* update HUD & progress */
+video.addEventListener('timeupdate', ()=>{
+  const t = Math.floor(video.currentTime);
+  const mm = Math.floor(t/60), ss = t%60;
+  hud.textContent = mm + ':' + (ss<10?('0'+ss):ss);
+  const pct = (video.currentTime / video.duration) * 100;
+  seek.style.width = pct + '%';
+});
+
+/* restart caption animation when clip plays or loops */
+video.addEventListener('play', animateCaption);
+video.addEventListener('loadedmetadata', animateCaption);
+video.addEventListener('ended', ()=> {
+  // if not looping, you could show replay etc.
+});
+
+/* autoplay attempt */
+video.muted = true;
+video.play().catch(()=>{ /* user's browser may block autoplay */ });
+
+/* --- Simple particle system on canvas for sparkle effect --- */
+const canvas = document.getElementById('particles');
+const ctx = canvas.getContext('2d');
+function resizeCanvas(){
+  canvas.width = canvas.clientWidth;
+  canvas.height = canvas.clientHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+const particles = [];
+function spawnParticle(x,y){
+  particles.push({
+    x, y,
+    vx: (Math.random()-0.5)*1.2,
+    vy: - (Math.random()*1.6 + 0.6),
+    life: Math.random()*800 + 600,
+    born: performance.now(),
+    size: Math.random()*3 + 1.2,
+    alpha: 1
+  });
+}
+function updateParticles(now){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for(let i=particles.length-1;i>=0;i--){
+    const p = particles[i];
+    const age = now - p.born;
+    if(age > p.life){ particles.splice(i,1); continue; }
+    p.x += p.vx; p.y += p.vy;
+    p.vy += 0.03; // gravity
+    p.alpha = 1 - (age / p.life);
+    ctx.globalAlpha = p.alpha;
+    ctx.fillStyle = 'white';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* spawn on captions showing */
+const observer = new MutationObserver(muts => {
+  const now = performance.now();
+  muts.forEach(m=>{
+    if(m.addedNodes){
+      m.addedNodes.forEach(n=>{
+        if(n.classList && n.classList.contains('word') && n.classList.contains('show')){
+          // spawn around bottom center
+          const rect = canvas.getBoundingClientRect();
+          for(let s=0;s<6;s++){
+            spawnParticle(rect.width*0.5 + (Math.random()-0.5)*120, rect.height - 120 + (Math.random()*40));
+          }
+        }
+      });
+    }
+  });
+});
+observer.observe(captionEl, {childList:true, subtree:true, attributes:false});
+
+/* main loop */
+function loop(now){
+  updateParticles(now);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* optional: clicking the player toggles play/pause */
+document.getElementById('player').addEventListener('click', (e)=>{
+  // avoid clicks on control buttons
+  if(e.target.closest('.btn')) return;
+  if(video.paused) video.play(); else video.pause();
+});
+</script>
+
+</body>
+</html>

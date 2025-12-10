@@ -1,0 +1,47 @@
+body {
+  background: #000;
+}
+
+/* container that holds all rotating text */
+.heart-container {
+  position: relative;
+  width: 400px;
+  height: 400px;
+  margin: 60px auto;
+  transform-style: preserve-3d;
+  animation: rotateHeart 12s linear infinite;
+}
+
+/* each word */
+.love_word {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: #ea80b0;
+  font-size: 1.2rem;
+  transform-style: preserve-3d;
+  text-shadow: 0 0 10px #fff;
+  white-space: nowrap;
+  letter-spacing: 2px;
+
+  /* Heart curve + rotation offset */
+  transform: 
+    rotateY(calc(var(--i) * 3deg))
+    translateZ(140px)
+    rotateX(calc( sin(var(--i) * 3deg) * 28deg ));
+    
+  animation: floatText 3s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.05s);
+}
+
+/* full heart rotation */
+@keyframes rotateHeart {
+  0%   { transform: rotateX(-10deg) rotateY(0deg); }
+  100% { transform: rotateX(-10deg) rotateY(360deg); }
+}
+
+/* subtle breathing effect */
+@keyframes floatText {
+  0%,100% { transform: translateY(0px) translateZ(140px); }
+  50%     { transform: translateY(-6px) translateZ(140px); }
+}
